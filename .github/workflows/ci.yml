@@ -12,80 +12,121 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint: 
-    runs-on: "ubuntu-latest"
+  lint:
+    runs-on: 'ubuntu-latest'
 
     steps:
-    - uses: actions/checkout@v6
-    - uses: pnpm/action-setup@v4
-    - uses: actions/setup-node@v6
-      with:
-        node-version: 24
-        cache: pnpm
-    - run: pnpm install
-    - run: pnpm lint
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --ignore-scripts
+      - run: pnpm lint
+
+  build:
+    name: 'Build'
+    runs-on: 'ubuntu-latest'
+
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --ignore-scripts
+      - run: pnpm build
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: dist
+          path: dist
 
   test:
-    name: "Tests - Node ${{ matrix.node-version }}"
-    runs-on: "ubuntu-latest"
+    name: 'Tests - Node ${{ matrix.node-version }}'
+    needs: build
+    runs-on: 'ubuntu-latest'
 
     strategy:
       fail-fast: false
       matrix:
         # Broccoli 4 is installed by default and requires node>=20.19
-        node-version: [20.x, 22.x, 24.x]
+        node-version: [20.x, 22.x, 24.x, 26.x]
 
     steps:
-    - uses: actions/checkout@v6
-    - uses: pnpm/action-setup@v4
-    - uses: actions/setup-node@v6
-      with:
-        node-version: ${{ matrix.node-version }}
-        cache: pnpm
-    - run: pnpm install
-    - run: pnpm test
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: pnpm
+      - run: pnpm install --ignore-scripts
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: dist
+          path: dist
+      - run: pnpm exec mocha
 
+  # Checks that the built output still runs on old node versions. The build and
+  # the modern dev dependencies stay on node 24, only the test tooling is swapped
+  # for versions that run on old node.
   legacy-test:
-    name: "Legacy Tests - Node ${{ matrix.node-version }} - Broccoli ${{ matrix.broccoli-version }}"
-    runs-on: "ubuntu-latest"
+    name: 'Legacy Tests - Node ${{ matrix.node-version }} - Broccoli ${{ matrix.broccoli-version }}'
+    needs: build
+    runs-on: 'ubuntu-latest'
 
     strategy:
       fail-fast: false
       matrix:
-        broccoli-version: ["1", "2", "3"]
-        # when github updates their latest 24.x to include this patch number we can remove the specific version here
-        node-version: [14.x, 16.x, 18.x, 20.x, 22.x, 24.13.1]
+        broccoli-version: ['1', '2', '3']
+        node-version: [14.x, 16.x, 18.x, 20.x, 22.x, 24.x]
 
     steps:
-    - uses: actions/checkout@v6
-    # prevent yarn from complaining about the packageManager key in the package.json
-    - run: cat package.json | jq "del(.packageManager)" | tee package.json
-    - uses: actions/setup-node@v6
-      with:
-        node-version: ${{ matrix.node-version }}
-        cache: yarn
-    - run: yarn install --frozen-lockfile --ignore-engines
-    - run: yarn add broccoli@${{matrix.broccoli-version}} --ignore-engines
-    - run: node -v
-    - run: yarn tsc -v
-    - run: yarn test
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Use test tooling that supports old node
+        run: |
+          jq 'del(.packageManager, .scripts.prepare) | .devDependencies = {
+            "mocha": "^8.3.1",
+            "chai": "^4.3.3",
+            "chai-as-promised": "^7.1.1",
+            "fixturify": "^2.1.0",
+            "broccoli-fixturify": "^0.3.0"
+          }' package.json > package.json.tmp
+          mv package.json.tmp package.json
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund broccoli@${{ matrix.broccoli-version }}
+      - run: node -v
+      - run: npx mocha
 
   windows-test:
-    name: "Windows smoke tests - Broccoli ${{ matrix.broccoli-version }}"
-    runs-on: "windows-latest"
+    name: 'Windows smoke tests - Broccoli ${{ matrix.broccoli-version }}'
+    needs: build
+    runs-on: 'windows-latest'
 
     strategy:
       fail-fast: false
       matrix:
-        broccoli-version: ["1", "2", "3", "4"]
+        broccoli-version: ['1', '2', '3', '4']
 
     steps:
-    - uses: actions/checkout@v6
-    - uses: pnpm/action-setup@v4
-    - uses: actions/setup-node@v6
-      with:
-        node-version: 20
-        cache: pnpm
-    - run: pnpm install
-    - run: pnpm install broccoli@${{matrix.broccoli-version}}
-    - run: pnpm test
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --ignore-scripts
+      - run: pnpm install --ignore-scripts broccoli@${{matrix.broccoli-version}}
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: dist
+          path: dist
+      - run: pnpm exec mocha

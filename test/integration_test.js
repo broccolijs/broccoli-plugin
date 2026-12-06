@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import fixturify from 'fixturify';
 import Fixturify from 'broccoli-fixturify';
-import chai from 'chai';
+import * as chai from 'chai';
 import chaiAsPromised from 'chai-as-promised';
 import broccoli from 'broccoli';
 import symlinkOrCopy from 'symlink-or-copy';

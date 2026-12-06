@@ -6,13 +6,11 @@ import {
   CallbackObject,
 } from 'broccoli-node-api';
 
-import type { MapSeriesIterator, PluginOptions } from './interfaces';
+import type { PluginOptions } from './interfaces';
 
 import { FSOutput } from 'broccoli-output-wrapper';
 
-// @ts-expect-error the types are declared wrong upstream here
 import buildOutputWrapper from 'broccoli-output-wrapper';
-// @ts-expect-error the types are declared wrong upstream here
 import FSMerger from 'fs-merger';
 
 const BROCCOLI_FEATURES = Object.freeze({

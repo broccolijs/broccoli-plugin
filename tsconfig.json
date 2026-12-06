@@ -4,13 +4,12 @@
     "outDir": "dist",
     "declaration": true,
     "strict": true,
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "module": "es2022",
     "sourceMap": true,
     "target": "es2017",
-    "baseUrl": ".",
     "paths": {
-      "*": ["types/*"]
+      "*": ["./types/*"]
     },
     "types": []
   }
